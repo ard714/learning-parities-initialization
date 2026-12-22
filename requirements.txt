@@ -1,0 +1,12 @@
+# Versions used for every result in this repository (CPU-only; Windows 11, Python 3.13.5)
+torch==2.10.0          # CPU build (+cpu); no CUDA used
+numpy==2.2.6
+scipy==1.16.1
+sympy==1.14.0
+mpmath==1.3.0
+matplotlib==3.10.3
+pandas==2.3.1
+scikit-learn==1.7.1
+networkx==3.6.1        # only for validating graph tasks in tests
+statsmodels==0.14.6
+pytest==9.2.0

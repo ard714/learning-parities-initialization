@@ -1,0 +1,26 @@
+# Only the code for the seven experiments in the main report is tracked.
+# Everything else in this folder (reports, results, notes, other experiments) stays local.
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/src/
+!/experiments/
+/experiments/*
+!/experiments/e01_exact_gal.py
+!/experiments/e02_e03_e04_training.py
+!/experiments/e02b_exact_onestep.py
+!/experiments/e05_hinge.py
+!/experiments/e06_depth.py
+!/experiments/e08_threshold_fit.py
+!/experiments/e12_frozen_capacity.py
+!/results/
+/results/*
+!/results/processed/
+/results/processed/*
+!/results/processed/.gitkeep
+!/results/tables/
+/results/tables/*
+!/results/tables/.gitkeep
+__pycache__/
+*.pyc
