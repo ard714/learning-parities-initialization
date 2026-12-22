@@ -1,26 +1,23 @@
-"""E08 (Direction A): critical perturbation scale sigma*(d) from the exact single-neuron alignment.
+"""Experiment 1, second part: the critical noise level sigma*(d), from the exact output-layer GAL
+(the same integral as e01_exact_gal.py).
 
-Two operational definitions (both deterministic, computed from the exact Fourier integral
-GAL_out(sigma, d) of theory/threshold.md, Lemma 2):
-  (rel)    sigma*_eps(d):  GAL_out(sigma,d) / GAL_out(0,d) = eps,          eps in {1/2, 1/10, 1/100}
-  (budget) sigma*_K(d):    GAL_out(sigma,d) = d^{-K},                       K in {2, 3, 4}
-(rel) is the scale at which the Rademacher advantage is lost by a fixed factor;
-(budget) is the scale at which one-step learning needs more than ~d^{K+3} neurons (Thm 5).
-
-Theory (threshold.md, Cor. 1):  -log GAL_out ~ (pi^2/4) sigma^2 d + log(2 pi d) for sigma -> 0, so
-  (rel)    sigma*_eps ~ sqrt(4 log(1/eps)/pi^2) / sqrt(d)          -> alpha = 1/2 exactly
-  (budget) sigma*_K   ~ sqrt(4 ((K-1) log d - log 2pi) / (pi^2 d))  -> alpha = 1/2 with sqrt(log d)
-We fit three models to each family and compare residuals / AIC:
+Two definitions (both deterministic):
+  (rel)    GAL_out(sigma, d) / GAL_out(0, d) = eps,   eps in {1/2, 1/10, 1/100}
+  (budget) GAL_out(sigma, d) = d^{-K},                K in {2, 3, 4}
+For small sigma, -log GAL_out is about (pi^2/4) sigma^2 d + log(2 pi d), which suggests
+  (rel)    sigma* ~ sqrt(4 log(1/eps) / pi^2) / sqrt(d)
+  (budget) sigma* ~ sqrt(4 ((K-1) log d - log 2pi) / (pi^2 d))
+Three models are fitted to each definition and compared by residuals and AIC:
   M1: log s* = a - alpha log d (free alpha)     M2: s* = A d^{-1/2}     M3: s* = A sqrt(log d / d)
 Output: results/processed/e08_threshold.csv, results/tables/e08_fits.csv
 """
-import math, os, sys
+import math, os
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 from pgal import exact as ex
-from pgal.runner import ROOT
+from pgal.runner import ROOT, WORKERS
 
 DS = [16, 32, 64, 128, 256, 512, 1024]
 TARGETS = [("rel", 0.5), ("rel", 0.1), ("rel", 0.01), ("budget", 2.0), ("budget", 3.0), ("budget", 4.0)]
@@ -82,7 +79,7 @@ if __name__ == "__main__":
     jobs.sort(key=lambda j: -j[0])
     rows = []
     out = os.path.join(ROOT, "results", "processed", "e08_threshold.csv")
-    with ProcessPoolExecutor(max_workers=int(sys.argv[1]) if len(sys.argv) > 1 else 3) as exr:
+    with ProcessPoolExecutor(max_workers=WORKERS) as exr:
         for r in exr.map(solve, jobs):
             rows.append(r); pd.DataFrame(rows).to_csv(out, index=False)
             print(r, flush=True)

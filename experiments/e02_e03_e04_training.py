@@ -1,14 +1,14 @@
-"""Training experiments for Direction A (run sequentially, each on a 10-worker pool).
+"""Training runs for Experiments 2 and 3. Name the parts to run, e.g.
+    python experiments/e02_e03_e04_training.py e03 e03b
 
-E02  theory-matched collapse test: 2-layer ReLU, no bias, hidden frozen, output layer zero-init,
-     correlation loss, online SGD batch 1024, 3000 steps; width n = 2 d^2.
-     Prediction (theory/threshold.md, Thm 5 + Prop 7): accuracy is a function of c = sigma*sqrt(d) only,
-     roughly Phi( sqrt(2 n m /(d(1+s^2))) ),  m = GAL_out(sigma,d).
-E03  practical: 2-layer MLP (512, bias), BOTH layers, hinge loss, SGD bs 64, lr 0.01, 40k steps,
-     paper normalisation (all layers same scheme), sigma on c/sqrt(d) and constant grids.
-E04  reproduction of paper Fig. 1 (online): 4-layer MLP 512-512-64, hinge, bs 64, lr 0.01, d=50, 60k steps.
+e02   Experiment 2(b): two layers, no biases, first layer frozen, output layer starting at 0,
+      correlation loss, SGD with batches of 1024, 3000 steps, n = 2 d^2 neurons.
+e03   Experiment 3: two layers, 512 neurons, biases, both layers trained, hinge loss,
+      SGD with batches of 64, learning rate 0.01, 40k steps.
+e03b  Experiment 3, longer runs at d = 64 (120k steps; 512 and 2048 neurons).
+e04   Experiment 3, the paper's Figure 1 setting: 4 layers (512, 512, 64), d = 50, 60k steps.
 """
-import math, os, sys
+import math, sys
 from pgal.runner import run_grid
 
 SEEDS = [0, 1, 2]
@@ -50,9 +50,8 @@ def e03():
 
 
 def e03b():
-    """Follow-up to E03 (added after observing c=1 > c=0 at d=64, p=2e-4 Welch, 4 seeds, 40k steps).
-    H: small perturbations (sigma ~ 1/sqrt d) slow the early phase but do not plateau as early as exact
-    Rademacher; the 40k-step comparison is horizon-dependent.  Longer horizon + finer c grid; width control."""
+    """Added after e03 showed c = 1 beating c = 0 at d = 64: longer runs, a finer grid of c, and a wider
+    network as a control."""
     cfgs, d = [], 64
     for c in [0, 0.5, 0.75, 1.0, 1.25, 1.5]:
         for seed in SEEDS:
@@ -80,4 +79,4 @@ def e04():
 if __name__ == "__main__":
     which = sys.argv[1:] or ["e02", "e03", "e04"]
     for w in which:
-        run_grid(w, globals()[w](), workers=int(os.environ.get("E_WORKERS", 10)))
+        run_grid(w, globals()[w]())

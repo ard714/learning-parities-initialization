@@ -6,7 +6,7 @@ For a fixed parameter vector theta we compute
     Gamma_r = E_x E_y grad L(NN(x), y),  y ~ Rad(1/2)  [paper, eq. (113)]
               (optionally y ~ +-1 with P(y=+1)=p, a marginal-matched baseline).
 GAL_f = E_theta ||D(theta)||^2.  This module returns per-draw values; averaging over
-initialization draws is done by the caller (see `gal_over_inits`).
+initialization draws is done by the caller.
 
 If X is the whole cube, D is exact.  For sampled X the plug-in ||D_hat||^2 is biased
 upward by tr Cov/N; we therefore provide the split-half estimator <D_1, D_2>, which is
@@ -19,29 +19,27 @@ from .losses import LOSSES
 
 def _grad_vec(model, loss):
     params = [p for p in model.parameters() if p.requires_grad]
-    gs = torch.autograd.grad(loss, params, allow_unused=True)
+    gs = torch.autograd.grad(loss, params, allow_unused=True, retain_graph=True)
     return [torch.zeros_like(p) if g is None else g for p, g in zip(params, gs)]
 
 
 def gal_vector(model, X, y, loss="corr", p_pos=0.5):
     """Return list (per parameter tensor) of D(theta) = Gamma_f - Gamma_r on sample X."""
     L = LOSSES[loss]
-    out = model(X)
+    out = model(X)  # one forward pass, reused for all three gradients
     gf = _grad_vec(model, L(out, y))
-    out = model(X)
     gp = _grad_vec(model, L(out, torch.ones_like(y)))
-    out = model(X)
     gm = _grad_vec(model, L(out, -torch.ones_like(y)))
     return [a - (p_pos * b + (1 - p_pos) * c) for a, b, c in zip(gf, gp, gm)]
 
 
-def _group_by_layer(model, vecs):
-    """Sum of squares grouped by Linear layer: returns dict L1..Lk -> float."""
+def _group_by_layer(model, vecs, others=None):
+    """Sum of v*w (w = v by default: sum of squares) grouped by Linear layer: returns dict L1..Lk -> float."""
     names = [n for n, p in model.named_parameters() if p.requires_grad]
     res = {}
-    for n, v in zip(names, vecs):
+    for n, v, w in zip(names, vecs, others or vecs):
         layer = "L" + str(int(n.split(".")[1]) + 1)
-        res[layer] = res.get(layer, 0.0) + float((v ** 2).sum())
+        res[layer] = res.get(layer, 0.0) + float((v * w).sum())
     return res
 
 
@@ -57,14 +55,7 @@ def gal_split(model, X1, y1, X2, y2, loss="corr", p_pos=0.5, by_layer=False):
     v1 = gal_vector(model, X1, y1, loss, p_pos)
     v2 = gal_vector(model, X2, y2, loss, p_pos)
     tot = float(sum((a * b).sum() for a, b in zip(v1, v2)))
-    if not by_layer:
-        return tot
-    names = [n for n, p in model.named_parameters() if p.requires_grad]
-    res = {}
-    for n, a, b in zip(names, v1, v2):
-        layer = "L" + str(int(n.split(".")[1]) + 1)
-        res[layer] = res.get(layer, 0.0) + float((a * b).sum())
-    return tot, res
+    return (tot, _group_by_layer(model, v1, v2)) if by_layer else tot
 
 
 def ntk_gram(model, X):
@@ -83,8 +74,7 @@ def lga(model, X, y):
     """Return dict with
     'lga_raw'   = y^T K y / N^2           (= ||E_x y grad NN||^2 = GAL_corr given theta)
     'kta'       = y^T K y / (||K||_F ||y||^2)                 (kernel-target alignment)
-    'kta_c'     = centered KTA  (Cortes et al. 2012)          ("LGA" in the sense of [MNK+22]-style
-                                                                 normalized alignment; see theory/gal_vs_lga.md)
+    'kta_c'     = centered KTA  (Cortes et al. 2012), the normalised alignment behind LGA
     """
     K = ntk_gram(model, X).double()
     y = y.double()

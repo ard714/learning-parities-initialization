@@ -5,7 +5,7 @@ no bias, d even.  By sign symmetry we may take r = 1.
     c_out(a) = E_x[ chi(x) ReLU(a.x) ]               (output-layer gradient of the neuron)
     c_hid(a) = E_x[ chi(x) x_j 1(a.x > 0) ]          (hidden-layer gradient, coordinate j, up to v_i)
     GAL_out(sigma,d) = E_g c_out(1+g)^2 ,  GAL_hid(sigma,d) = E_g c_hid(1+g)^2 .
-Fourier representation (theory/threshold.md, Thm 1):
+Fourier representation:
     GAL_out = (1/4pi^2) iint M(w,w')^d / (w^2 w'^2) dw dw'
     GAL_hid = (1/4pi^2) iint M(w,w')^(d-1) N(w,w') / (w w') dw dw'
     M = (h(w-w') - h(w+w'))/2,  N = (h(w-w') + h(w+w'))/2,  h(t) = cos(t) exp(-sigma^2 t^2/2).
@@ -31,21 +31,13 @@ def eta(s: float) -> float:
     return float(-r.fun)
 
 
-def tstar(s: float) -> float:
-    if s == 0:
-        return math.pi
-    r = minimize_scalar(lambda t: h(t, s), bounds=(math.pi / 2, 3 * math.pi / 2), method="bounded",
-                        options={"xatol": 1e-13})
-    return float(r.x)
-
-
 def q(s: float) -> float:
     """sup |M_sigma| = (1 + eta(sigma))/2."""
     return 0.5 * (1.0 + eta(s))
 
 
 def eta_upper(s: float) -> float:
-    """Rigorous bound eta <= exp(-pi^2 s^2 / (2 (1+s^2)))  (theory/threshold.md, Lemma 3)."""
+    """Upper bound eta <= exp(-pi^2 s^2 / (2 (1+s^2)))."""
     return math.exp(-math.pi ** 2 * s * s / (2 * (1 + s * s)))
 
 
@@ -168,29 +160,7 @@ def gal_hid_fourier(s: float, d: int, V: float = 60.0, width=None, chunk=1500):
         tot += float((wu[:, None] * f * wvv[None, :]).sum())
     return tot * 16 / (4 * math.pi ** 2) * math.exp(lq)
 
-# ----------------------------------------------------------------------------- asymptotics
-
-def collapse_F(c: float, J: int = 60, K: int = 60) -> float:
-    """Laplace prediction  lim_{d->inf} d * GAL_out(c/sqrt(d), d)  (heuristic, Prop. 7):
-    F(c) = (64/pi^5) sum_{j>=0,k>=0} eps_k exp(-(pi^2 c^2/4)((2j+1)^2+4k^2)) / ((2j+1)^2-4k^2)^2,
-    eps_0 = 1/2, eps_k = 1 (k>=1)."""
-    tot = 0.0
-    for j in range(J):
-        for k in range(K):
-            e = 0.5 if k == 0 else 1.0
-            a = (2 * j + 1) ** 2
-            tot += e * math.exp(-(math.pi ** 2 * c * c / 4) * (a + 4 * k * k)) / (a - 4 * k * k) ** 2
-    return 64 / math.pi ** 5 * tot
-
-
-def laplace_main_peak(s: float, d: int) -> float:
-    """Single-peak Laplace approximation 32 q^(d+1) / (pi d sqrt(k0 k1) t*^4) (constant sigma)."""
-    t = tstar(s)
-    k0 = 1 + s * s
-    eps = 1e-4
-    k1 = (h(t + eps, s) - 2 * h(t, s) + h(t - eps, s)) / eps ** 2
-    return 32 * q(s) ** (d + 1) / (math.pi * d * math.sqrt(k0 * k1) * t ** 4)
-
+# ----------------------------------------------------------------------------- one neuron at a time, bounds
 
 def c_out_neurons(A: np.ndarray, W: float = 40.0, chunk: int = 256) -> np.ndarray:
     """Exact c_out(a) = E_x[chi(x) ReLU(a.x)] for every row a of A (d even, no bias), via

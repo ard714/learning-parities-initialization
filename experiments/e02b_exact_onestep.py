@@ -1,13 +1,14 @@
-"""E02b (Direction A, Thm 5 setting): exact population one-step GD on the output layer.
-Hidden w_i = r_i + g_i (unit lattice, no bias), n = 2 d^2 neurons, v_i = c_out(w_i) computed exactly
-(Fourier integral; Rademacher via Delta).  Network N(x) = sum_i c_out(w_i) ReLU(w_i.x).
-Reports test accuracy on 8192 fresh points, and the empirical margin SNR.  No SGD sampling noise.
-Prediction (Thm 5 / Prop 7): accuracy depends on c = sigma sqrt(d) only (at n proportional to d^2)."""
-import math, os, sys
+"""Experiment 2(a): one exact full-batch gradient step on the output layer.
+Two layers, no biases, n = 2 d^2 neurons with first-layer weights w_i = r_i + g_i (r_i random +-1,
+g_i Gaussian with standard deviation sigma). The output weights v_i = c_out(w_i) are computed exactly
+(numerical integral; exact sum for sigma = 0), so N(x) = sum_i c_out(w_i) ReLU(w_i.x).
+Reports test accuracy on 8192 random inputs and the margin signal-to-noise ratio.
+Output: results/processed/e02b_exact_onestep.csv"""
+import math, os
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from pgal import exact as ex
-from pgal.runner import ROOT
+from pgal.runner import ROOT, WORKERS
 
 OUT = os.path.join(ROOT, "results", "processed", "e02b_exact_onestep.csv")
 
@@ -55,7 +56,7 @@ if __name__ == "__main__":
     jobs.append((64, "const", 0.2, 0)); jobs.append((64, "c", 0, 0))
     rows = []
     import pandas as pd
-    with ProcessPoolExecutor(max_workers=int(sys.argv[1]) if len(sys.argv) > 1 else 2) as exe:
+    with ProcessPoolExecutor(max_workers=WORKERS) as exe:
         for r in exe.map(one, jobs):
             rows.append(r); print(r, flush=True)
             pd.DataFrame(rows).to_csv(OUT, index=False)

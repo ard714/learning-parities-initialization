@@ -5,6 +5,7 @@
 !/README.md
 !/requirements.txt
 !/src/
+/src/pgal/plotting.py
 !/experiments/
 /experiments/*
 !/experiments/e01_exact_gal.py

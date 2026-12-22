@@ -1,12 +1,10 @@
-"""E06 (Direction C: depth).
-(a) Exact per-layer GAL at initialization (correlation loss, all 2^d inputs) for depth 2,3,4
-    (hidden width 128 per layer, no bias, paper normalisation), d in {8,10,12,14,16},
-    first-layer init in {rad, prad .1, prad .3, prad 1, gauss} x deeper-layer init in {rad, gauss}.
-    12 init draws.  Tests Thm C1 (Gaussian first layer => exp small at every layer, any deeper init)
-    and Conjecture C2 (rate governed by the first layer only).
-(b) Training, d=32, hinge, SGD bs 64, lr .01, 40k steps, widths [256]*(L-1):
-    depth in {2,3,4} x (first, deeper) in {(rad,rad),(rad,gauss),(gauss,rad),(gauss,gauss)},
-    joint training; plus frozen-feature control (train output layer only) for depth 3.
+"""Experiments 6 and 7: depth.
+(a) Experiment 6: exact GAL at initialization (correlation loss, all 2^d inputs) at depth 2, 3 and 4,
+    128 neurons per hidden layer, no biases, d = 8 to 16, 12 random networks per setting; first layer
+    Rademacher, sigma = 0.1, 0.3, 1 or Gaussian; later layers Rademacher or Gaussian.
+(b) Experiment 7: training at d = 32, hinge loss, SGD with batches of 64, learning rate 0.01, 40k steps,
+    256 neurons per hidden layer; depth 2, 3, 4 with four first/later-layer combinations, all layers
+    trained; plus a control at depth 3 where only the output layer is trained.
 Outputs: results/processed/e06a.csv, results/raw/e06b/*.json
 """
 import os, sys
@@ -14,7 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 import torch
-from pgal.runner import ROOT, run_grid
+from pgal.runner import ROOT, WORKERS, run_grid
 
 FIRST = {"rad": {"scheme": "prad", "sigma": 0.0}, "prad0.1": {"scheme": "prad", "sigma": 0.1},
          "prad0.3": {"scheme": "prad", "sigma": 0.3}, "prad1": {"scheme": "prad", "sigma": 1.0},
@@ -45,7 +43,7 @@ if __name__ == "__main__":
         jobs = [(d, L, fn, dn) for d in [8, 10, 12, 14, 16] for L in [2, 3, 4] for fn in FIRST for dn in DEEP
                 if not (L == 2 and dn == "gauss")]   # depth 2: deeper = output layer only
         rows = []
-        with ProcessPoolExecutor(max_workers=4) as ex:
+        with ProcessPoolExecutor(max_workers=WORKERS) as ex:
             for r in ex.map(job, jobs):
                 rows += r
                 pd.DataFrame(rows).to_csv(os.path.join(ROOT, "results", "processed", "e06a.csv"), index=False)
@@ -64,4 +62,4 @@ if __name__ == "__main__":
                 cfgs.append(dict(d=32, widths=[256, 256], init=inits, loss="hinge", lr=0.01, batch=64,
                                  steps=40000, eval_every=1000, seed=seed, train_layers="out",
                                  tag=f"L3|{fn}|{dn}|out"))
-        run_grid("e06b", cfgs, workers=6)
+        run_grid("e06b", cfgs)

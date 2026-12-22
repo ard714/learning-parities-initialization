@@ -24,8 +24,8 @@ Run every command from this folder (see Setup).
 | 6 | Exact GAL at depth 2, 3 and 4 | `e06_depth.py a` | hours |
 | 7 | Training deeper networks; best output layer on frozen features | `e06_depth.py b`, `e12_frozen_capacity.py` | hours |
 
-`e05_hinge.py` with no argument also tries a part `c`, which I never ran, so always name the parts.
-`e02b_exact_onestep.py` and `e08_threshold_fit.py` take an optional number of worker processes (default 2 and 3).
+The scripts run several settings in parallel. Set the environment variable `WORKERS` to choose how many
+(default: all CPU cores); the results do not depend on it.
 
 ## Setup
 

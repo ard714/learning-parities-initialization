@@ -1,13 +1,12 @@
-"""E12 (control for E06b 'out' runs): how well can ANY linear readout of the frozen initial features fit
-the full parity?  Explains why output-layer-only training (E06b, d=32, width 256, depth 3) stays at chance
-even from Rademacher init, while joint training reaches 0.93.
+"""Experiment 7, control 2: how well can the best output layer on the frozen starting features fit
+the full parity? This explains why training only the output layer (d = 32, 256 neurons, depth 3) stays at
+chance even from Rademacher weights, while training all layers reaches 0.93.
 
-For the architecture of E06b (bias=True, paper normalisation) we draw the network, compute the last hidden
-representation on N_train fresh uniform inputs, fit the least-squares readout (ridge 1e-6 relative) to the
-parity labels, and report held-out sign accuracy.  This upper-bounds (in the L2 sense) what training the
-output layer alone can reach.  Widths 256 and 2048; depth 2 and 3; first layer rad / prad c=1 / gauss.
-Prediction from the one-step theory (E02b): acc ~ Phi(sqrt(n * m)) with m = O(1/d) per-neuron signal, i.e.
-small for n=256, d=32.  Also d=14 (whole cube enumerated) for comparison with E07/E10.
+The network is drawn as in Experiment 7 (biases, standard scaling). Its last hidden layer is computed on
+60k random inputs (d = 32) or on all inputs (d = 14), the least-squares output layer (ridge 1e-6, relative)
+is fitted to the parity, and the sign accuracy is measured on 20k new inputs (d = 32). In the least-squares
+sense no trained output layer can do better. Widths 256 and 2048; depth 2 and 3; first layer Rademacher,
+sigma = 1/sqrt(d) or Gaussian.
 Output: results/tables/C2_frozen_capacity.csv
 """
 import itertools, math, os

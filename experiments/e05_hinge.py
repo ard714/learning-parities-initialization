@@ -1,16 +1,15 @@
-"""E05 (Direction B: hinge loss). Population GD over the whole cube, exact GAL tracked along the way.
-(a) Junk flow (population GD on random labels): d=12, 2-layer width 256, no bias; losses {hinge, sq};
-    output scale {1, 0.01}; inits {rad, prad .2, prad .5, prad 1, gauss}; 4 seeds; 3000 steps.
-    (The correlation-loss junk flow is constant and needs no run.)
-(b) True flow on the full parity: d in {10, 12, 14}; losses {corr, hinge, sq}; same inits; 3 seeds
-    (d=14 reduced to rad / prad .5 / gauss, 1-2 seeds, for CPU budget); 10000 steps.
-(c) SGD grid at d=32 (corr/hinge/sq x output-only/joint): defined below but NOT run in this project.
-Each job is saved to results/raw/e05ab/<key>.json (resumable); combined files results/processed/e05a.json, e05b.json.
+"""Experiments 4 and 5: full-batch gradient descent over all 2^d inputs, with exact GAL along the way.
+(a) Experiment 4, training on random labels: d = 12, two layers, 256 neurons, no biases; hinge and
+    squared loss; output weights at scale 1 or 0.01; 5 initializations; 4 seeds; 3000 steps.
+    (For the correlation loss this flow does not move, so it needs no run.)
+(b) Experiment 5, training on the parity: d = 10, 12, 14; correlation, hinge and squared loss; same
+    initializations; 3 seeds (d = 14: three initializations, 1-2 seeds, about 1.5 h per run); 10000 steps.
+Each run is saved to results/raw/e05ab/<key>.json (restartable); combined files results/processed/e05a.json, e05b.json.
 """
-import json, math, os, sys
-from concurrent.futures import ProcessPoolExecutor
+import json, os, sys
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import torch
-from pgal.runner import ROOT, run_grid
+from pgal.runner import ROOT, WORKERS, write_json
 
 INITS = [("rad", {"scheme": "prad", "sigma": 0.0}), ("prad0.2", {"scheme": "prad", "sigma": 0.2}),
          ("prad0.5", {"scheme": "prad", "sigma": 0.5}), ("prad1", {"scheme": "prad", "sigma": 1.0}),
@@ -38,8 +37,7 @@ def job(args):
 
 
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["a", "b", "c"]
-    workers = 6
+    parts = sys.argv[1:] or ["a", "b"]
     if "a" in parts or "b" in parts:
         jobs = []
         if "a" in parts:
@@ -65,14 +63,11 @@ if __name__ == "__main__":
         todo = [j for j in jobs if not os.path.exists(os.path.join(odir, key(j) + ".json"))]
         todo.sort(key=lambda j: -j[1])          # largest d first (longest jobs)
         print("jobs", len(jobs), "todo", len(todo), flush=True)
-        workers = int(os.environ.get("E05_WORKERS", workers))
-        with ProcessPoolExecutor(max_workers=workers) as ex:
+        with ProcessPoolExecutor(max_workers=WORKERS) as ex:
             futs = {ex.submit(job, j): j for j in todo}
-            from concurrent.futures import as_completed
             for f in as_completed(futs):
                 r = f.result(); j = futs[f]
-                with open(os.path.join(odir, key(j) + ".json"), "w") as fh:
-                    json.dump(r, fh)
+                write_json(os.path.join(odir, key(j) + ".json"), r)
                 print(r["part"], r["d"], r["init"], r["loss"], r["out_scale"], r["seed"],
                       "GAL0=%.3e GALT=%.3e accT=%.3f" % (r["traj"][0]["gal"], r["traj"][-1]["gal"], r["traj"][-1]["acc"]),
                       flush=True)
@@ -85,18 +80,4 @@ if __name__ == "__main__":
                 res[r["part"]].append(r)
         for k in res:
             if res[k]:
-                with open(os.path.join(ROOT, "results", "processed", f"e05{k}.json"), "w") as fh:
-                    json.dump(res[k], fh)
-    if "c" in parts:
-        d = 32
-        cfgs = []
-        for nm, ini in [("rad", {"scheme": "prad", "sigma": 0.0}),
-                        ("prad_c1", {"scheme": "prad", "sigma": 1 / math.sqrt(d)}),
-                        ("gauss", {"scheme": "gauss"})]:
-            for loss in ["corr", "hinge", "sq"]:
-                for tl in ["out", "all"]:
-                    for seed in range(3):
-                        cfgs.append(dict(d=d, widths=[512], init=ini, loss=loss, lr=0.01, batch=64,
-                                         steps=30000, eval_every=1000, train_layers=tl, seed=seed,
-                                         tag=f"{nm}|{loss}|{tl}"))
-        run_grid("e05c", cfgs, workers=workers)
+                write_json(os.path.join(ROOT, "results", "processed", f"e05{k}.json"), res[k])
